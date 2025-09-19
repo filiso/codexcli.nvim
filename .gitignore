@@ -1,0 +1,33 @@
+# codexcli.nvim gitignore
+
+# Neovim plugin manager files
+.luarc.json
+stylua.toml
+
+# Development and testing
+.busted
+.luacov
+luacov.stats.out
+luacov.report.out
+
+# Logs
+*.log
+codexcli.log
+
+# OS specific
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Temporary files
+*.tmp
+*.temp
+
+# Lock files for testing
+.codex/
