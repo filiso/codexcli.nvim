@@ -247,126 +247,68 @@ end
 ---@return boolean success Whether handshake was completed
 ---@return string|nil remaining_data Any remaining data after handshake
 function M._try_websocket_handshake(client, data)
-  -- Look for end of HTTP headers
-  local header_end = data:find("\r\n\r\n")
-  if not header_end then
-    return false, nil -- Not enough data yet
-  end
-
-  local headers_raw = data:sub(1, header_end - 1)
-  local remaining_data = data:sub(header_end + 4)
-
-  -- Parse HTTP headers
-  local headers = {}
-  for line in headers_raw:gmatch("[^\r\n]+") do
-    local key, value = line:match("^([^:]+):%s*(.+)$")
-    if key and value then
-      headers[key:lower()] = value
-    end
-  end
-
-  -- Validate WebSocket upgrade request
-  if headers["upgrade"] ~= "websocket" or headers["connection"]:lower():find("upgrade") == nil then
-    M._send_http_response(client.connection, "400 Bad Request", "Invalid WebSocket upgrade request")
-    return false, nil
-  end
-
-  -- Check authentication
-  local auth_header = headers["x-codex-cli-ide-authorization"] or headers["authorization"]
-  if auth_header ~= server_state.auth_token then
-    logger.warn("server", "Authentication failed for WebSocket connection")
-    M._send_http_response(client.connection, "401 Unauthorized", "Invalid authentication token")
-    return false, nil
-  end
-
-  -- Generate WebSocket accept key
-  local websocket_key = headers["sec-websocket-key"]
-  if not websocket_key then
-    M._send_http_response(client.connection, "400 Bad Request", "Missing Sec-WebSocket-Key header")
-    return false, nil
-  end
-
-  local accept_key = M._generate_websocket_accept(websocket_key)
-
-  -- Send WebSocket upgrade response
-  local response = table.concat({
-    "HTTP/1.1 101 Switching Protocols",
-    "Upgrade: websocket",
-    "Connection: Upgrade",
-    "Sec-WebSocket-Accept: " .. accept_key,
-    "",
-    "",
-  }, "\r\n")
-
-  client.connection:write(response)
-  return true, remaining_data
-end
-
----Generate WebSocket accept key
----@param websocket_key string Client's WebSocket key
----@return string accept_key Generated accept key
-function M._generate_websocket_accept(websocket_key)
-  -- WebSocket magic string
-  local magic = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-  local combined = websocket_key .. magic
+  local handshake = require("codexcli.server.handshake")
   
-  -- For simplicity, we'll use a basic implementation
-  -- In a production environment, you'd want proper SHA-1 + base64 encoding
-  -- This is a placeholder that should work for basic testing
-  local hash = vim.fn.sha256(combined)
-  return vim.base64.encode(hash:sub(1, 20)) -- Simulate base64(sha1())
+  local success, response, remaining_data, error_msg = handshake.try_handshake(data, server_state.auth_token)
+  
+  if response then
+    client.connection:write(response)
+  end
+  
+  if not success and error_msg then
+    logger.warn("server", "WebSocket handshake failed: " .. error_msg)
+  end
+  
+  return success, remaining_data
 end
 
----Send HTTP response
----@param connection table TCP connection
----@param status string HTTP status
----@param body string Response body
-function M._send_http_response(connection, status, body)
-  local response = table.concat({
-    "HTTP/1.1 " .. status,
-    "Content-Type: text/plain",
-    "Content-Length: " .. #body,
-    "",
-    body,
-  }, "\r\n")
-  
-  connection:write(response)
-  connection:close()
-end
+
 
 ---Process WebSocket frames
 ---@param client table Client information
 ---@param data string Frame data
 ---@return string|nil remaining_data Remaining unprocessed data
 function M._process_websocket_frames(client, data)
-  -- Basic WebSocket frame processing (simplified)
-  -- In a full implementation, you'd properly parse WebSocket frames here
-  -- For now, just handle ping/pong and close frames
+  local frame_module = require("codexcli.server.frame")
+  local remaining_data = data
   
-  if #data < 2 then
-    return data -- Not enough data for a frame
+  while remaining_data and #remaining_data > 0 do
+    local frame, new_remaining = frame_module.parse_frame(remaining_data)
+    
+    if not frame then
+      -- Not enough data for complete frame
+      break
+    end
+    
+    remaining_data = new_remaining
+    
+    -- Handle different frame types
+    if frame.opcode == frame_module.OPCODES.CLOSE then
+      -- Close frame - respond and close connection
+      logger.debug("server", "Received close frame from client")
+      local close_frame = frame_module.create_close_frame()
+      client.connection:write(close_frame)
+      client.connection:close()
+      return ""
+    elseif frame.opcode == frame_module.OPCODES.PING then
+      -- Ping frame - respond with pong
+      logger.debug("server", "Received ping frame, sending pong")
+      local pong_frame = frame_module.create_pong_frame(frame.payload)
+      client.connection:write(pong_frame)
+    elseif frame.opcode == frame_module.OPCODES.PONG then
+      -- Pong frame - just log
+      logger.debug("server", "Received pong frame")
+    elseif frame.opcode == frame_module.OPCODES.TEXT then
+      -- Text frame - could be JSON-RPC message from client
+      logger.debug("server", "Received text frame: " .. frame.payload:sub(1, 100) .. (frame.payload:len() > 100 and "..." or ""))
+      -- In a full implementation, you'd handle incoming JSON-RPC messages here
+    elseif frame.opcode == frame_module.OPCODES.BINARY then
+      -- Binary frame - not expected for JSON-RPC
+      logger.debug("server", "Received binary frame (ignoring)")
+    end
   end
   
-  local byte1 = string.byte(data, 1)
-  local opcode = byte1 & 0x0F
-  
-  -- Handle different opcodes
-  if opcode == 0x8 then
-    -- Close frame
-    client.connection:close()
-    return ""
-  elseif opcode == 0x9 then
-    -- Ping frame - respond with pong
-    M._send_websocket_frame(client.connection, "", 0xA)
-    return data:sub(3) -- Skip frame (simplified)
-  elseif opcode == 0xA then
-    -- Pong frame - just ignore
-    return data:sub(3) -- Skip frame (simplified)
-  end
-  
-  -- For text/binary frames, we'd normally parse the full frame
-  -- For this basic implementation, just clear the buffer
-  return ""
+  return remaining_data
 end
 
 ---Send WebSocket frame
@@ -381,20 +323,8 @@ function M._send_websocket_frame(connection, payload, opcode)
     return false
   end
   
-  -- Create basic WebSocket frame (simplified)
-  local frame = string.char(0x80 | opcode) -- FIN bit + opcode
-  
-  local payload_len = #payload
-  if payload_len < 126 then
-    frame = frame .. string.char(payload_len)
-  elseif payload_len < 65536 then
-    frame = frame .. string.char(126) .. string.char(payload_len >> 8, payload_len & 0xFF)
-  else
-    -- Extended payload length not implemented in this basic version
-    return false
-  end
-  
-  frame = frame .. payload
+  local frame_module = require("codexcli.server.frame")
+  local frame = frame_module.create_frame(opcode, payload)
   
   local success, error = connection:write(frame)
   if not success then
