@@ -133,7 +133,7 @@ function M.create_frame(opcode, payload, fin)
     byte2 = byte2 | 127
     table.insert(frame, string.char(byte2))
     -- 64-bit extended length (only using lower 32 bits)
-    table.insert(frame, string.char(0, 0, 0, 0)) -- Upper 32 bits
+    table.insert(frame, string.rep(string.char(0), 4)) -- Upper 32 bits
     table.insert(frame, string.char((payload_len >> 24) & 0xFF))
     table.insert(frame, string.char((payload_len >> 16) & 0xFF))
     table.insert(frame, string.char((payload_len >> 8) & 0xFF))
