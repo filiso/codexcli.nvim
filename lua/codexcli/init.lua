@@ -163,7 +163,7 @@ function M.setup(opts)
   apply_configuration(opts)
 
   -- Handle auto_start if configured
-  if M.state.config.auto_start and not M.state.server then
+  if M.state.config and M.state.config.auto_start and not M.state.server then
     M.start(false) -- Suppress notification on auto-start
   end
 
@@ -175,7 +175,7 @@ function M.setup(opts)
   -- First time initialization: Commands are now registered in plugin/codexcli.lua
   -- This avoids the need to call setup() before using commands
 
-  -- Create shutdown autocmd
+  -- Create shutdown autocmd (only on first initialization)
   create_shutdown_autocmd()
 
   M.state.initialized = true
