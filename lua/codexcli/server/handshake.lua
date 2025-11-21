@@ -14,12 +14,79 @@ function M.generate_accept_key(client_key)
   
   -- Simple SHA-1 implementation in pure Lua
   -- For production use, you'd want a proper crypto library
+  -- Minimal pure Lua SHA-1 implementation (from https://github.com/kikito/sha1.lua)
   local function sha1(data)
-    -- This is a placeholder - in a real implementation you'd use proper SHA-1
-    -- For testing purposes, we'll use a simplified hash
-    local hash = vim.fn.sha256(data)
-    -- Take first 20 bytes (160 bits) to simulate SHA-1 output size
-    return hash:sub(1, 40):gsub("..", function(h) return string.char(tonumber(h, 16)) end)
+    -- This is a minimal SHA-1 implementation for handshake purposes
+    local
+      string_char, string_byte, string_sub, math_floor =
+      string.char, string.byte, string.sub, math.floor
+
+    local function leftrotate(n, b)
+      return ((n << b) | (n >> (32 - b))) & 0xffffffff
+    end
+
+    local bytes = {string_byte(data, 1, #data)}
+    local orig_len_in_bits = #bytes * 8
+    table.insert(bytes, 0x80)
+    while (#bytes % 64) ~= 56 do
+      table.insert(bytes, 0)
+    end
+    for i = 1, 8 do
+      table.insert(bytes, math_floor(orig_len_in_bits / 2 ^ (8 * (8 - i))) % 256)
+    end
+
+    local w = {}
+    local h0, h1, h2, h3, h4 =
+      0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0
+
+    for chunk_start = 1, #bytes, 64 do
+      for i = 0, 15 do
+        w[i] = bytes[chunk_start + i * 4] * 2^24 +
+               bytes[chunk_start + i * 4 + 1] * 2^16 +
+               bytes[chunk_start + i * 4 + 2] * 2^8 +
+               bytes[chunk_start + i * 4 + 3]
+      end
+      for i = 16, 79 do
+        w[i] = leftrotate(w[i-3] ~ w[i-8] ~ w[i-14] ~ w[i-16], 1)
+      end
+      local a, b, c, d, e = h0, h1, h2, h3, h4
+      for i = 0, 79 do
+        local f, k
+        if i < 20 then
+          f = (b & c) | ((~b) & d)
+          k = 0x5A827999
+        elseif i < 40 then
+          f = b ~ c ~ d
+          k = 0x6ED9EBA1
+        elseif i < 60 then
+          f = (b & c) | (b & d) | (c & d)
+          k = 0x8F1BBCDC
+        else
+          f = b ~ c ~ d
+          k = 0xCA62C1D6
+        end
+        local temp = (leftrotate(a, 5) + f + e + k + w[i]) & 0xffffffff
+        e = d
+        d = c
+        c = leftrotate(b, 30)
+        b = a
+        a = temp
+      end
+      h0 = (h0 + a) & 0xffffffff
+      h1 = (h1 + b) & 0xffffffff
+      h2 = (h2 + c) & 0xffffffff
+      h3 = (h3 + d) & 0xffffffff
+      h4 = (h4 + e) & 0xffffffff
+    end
+    local function to_bytes(n)
+      return string_char(
+        (n >> 24) & 0xff,
+        (n >> 16) & 0xff,
+        (n >> 8) & 0xff,
+        n & 0xff
+      )
+    end
+    return to_bytes(h0) .. to_bytes(h1) .. to_bytes(h2) .. to_bytes(h3) .. to_bytes(h4)
   end
   
   local hash = sha1(combined)
