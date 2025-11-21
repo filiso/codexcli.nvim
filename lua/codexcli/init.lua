@@ -142,7 +142,7 @@ function M._ensure_initialized()
   -- Initialize with defaults
   local ok, err = pcall(apply_configuration, {})
   if not ok then
-    logger.error("init", "Failed to initialize plugin: " .. tostring(err))
+    logger.error("init", "Failed to initialize plugin during apply_configuration: " .. tostring(err))
     return false
   end
 
@@ -177,8 +177,8 @@ function M.setup(opts)
     M.start(false) -- Suppress notification on auto-start
   end
 
-  -- Commands are now registered in plugin/codexcli.lua
-  -- This avoids the need to call setup() before using commands
+  -- Commands are registered in plugin/codexcli.lua during plugin load
+  -- This design allows commands to work before setup() is called
 
   -- Create shutdown autocmd (only on first initialization)
   create_shutdown_autocmd()

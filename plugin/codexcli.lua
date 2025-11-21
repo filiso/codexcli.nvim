@@ -19,6 +19,8 @@ end
 -- The commands will auto-initialize the plugin with defaults if needed
 if codexcli and type(codexcli._create_commands) == "function" then
   codexcli._create_commands()
+else
+  vim.notify("Codex CLI: Command registration failed - _create_commands not found", vim.log.levels.ERROR)
 end
 
 --- Example: In your `init.lua`, you can set `vim.g.codexcli_auto_setup = { auto_start = true }`
