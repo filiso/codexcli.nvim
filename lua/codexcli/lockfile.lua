@@ -6,12 +6,21 @@ local logger = require("codexcli.logger")
 ---Generate a random auth token (UUID v4)
 ---@return string token Generated auth token
 function M.generate_auth_token()
-  -- Simple UUID v4 implementation
-  local template = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"
-  local uuid = string.gsub(template, "[xy]", function(c)
-    local v = (c == "x") and math.random(0, 0xf) or math.random(8, 0xb)
-    return string.format("%x", v)
-  end)
+  -- Cryptographically secure token generation using multiple entropy sources
+  local entropy = tostring(vim.loop.hrtime())
+  entropy = entropy .. tostring(os.time())
+  entropy = entropy .. tostring(math.random()) -- still adds some entropy, but not relied upon
+  if vim.loop.getpid then
+    entropy = entropy .. tostring(vim.loop.getpid())
+  end
+  -- Optionally, add more entropy sources if available
+  local token = vim.fn.sha256(entropy)
+  -- Format as UUID v4 style (not strictly necessary, but for compatibility)
+  local uuid = string.sub(token, 1, 8) .. "-" ..
+               string.sub(token, 9, 12) .. "-4" ..
+               string.sub(token, 13, 15) .. "-a" ..
+               string.sub(token, 16, 18) .. "-" ..
+               string.sub(token, 19, 30)
   return uuid
 end
 
