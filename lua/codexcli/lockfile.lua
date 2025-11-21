@@ -149,8 +149,9 @@ function M.cleanup_stale()
       
       local ok, lock_data = pcall(vim.json.decode, content)
       if ok and lock_data.pid then
-        -- Check if process exists (Unix-specific)
-        local pid_exists = vim.fn.system("kill -0 " .. lock_data.pid .. " 2>/dev/null; echo $?"):match("^0")
+        -- Check if process exists (cross-platform)
+        local pid_num = tonumber(lock_data.pid)
+        local pid_exists = pid_num and vim.loop.kill(pid_num, 0)
         if not pid_exists then
           -- Process doesn't exist, remove stale lock file
           local remove_success = vim.loop.fs_unlink(lock_file)
