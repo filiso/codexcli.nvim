@@ -21,9 +21,36 @@ Neovim integration for OpenAI's Codex CLI, inspired by claudecode.nvim's archite
 
 ### Using [lazy.nvim](https://github.com/folke/lazy.nvim)
 
+**Option 1: Load immediately (recommended)**
 ```lua
 {
   "filiso/codexcli.nvim",
+  lazy = false, -- Load immediately so commands are available
+  config = function()
+    require("codexcli").setup({
+      -- Optional configuration
+      auto_start = false,
+      terminal_cmd = "codex",
+      focus_after_send = true,
+    })
+  end,
+}
+```
+
+**Option 2: Lazy load with command triggers**
+```lua
+{
+  "filiso/codexcli.nvim",
+  cmd = {
+    "CodexCLI",
+    "CodexCLIStart",
+    "CodexCLIStop",
+    "CodexCLIStatus",
+    "CodexCLIOpen",
+    "CodexCLIClose",
+    "CodexCLIAdd",
+    "CodexCLISend",
+  },
   config = function()
     require("codexcli").setup({
       -- Optional configuration
@@ -148,16 +175,22 @@ Based on claudecode.nvim's proven architecture:
 
 ### Common Issues
 
-1. **Codex CLI not connecting**:
+1. **Commands not available (`:CodexCLI<Tab>` doesn't work)**:
+   - **Cause**: Plugin is being lazy-loaded by your plugin manager
+   - **Solution for lazy.nvim**: Add `lazy = false` to your configuration (see Installation section)
+   - **Alternative**: Use the `cmd` option to register all commands as triggers
+   - **Verification**: Run `:lua print(vim.g.loaded_codexcli)` - should output `1` if plugin is loaded
+
+2. **Codex CLI not connecting**:
    - Ensure Codex CLI is installed: `npm install -g @openai/codex`
    - Check API key configuration: `codex auth`
    - Verify port environment variable is set
 
-2. **Authentication errors**:
+3. **Authentication errors**:
    - Restart the integration: `:CodexCLIStop` then `:CodexCLIStart`
    - Check lock file permissions in `~/.codex/ide/`
 
-3. **Terminal not opening**:
+4. **Terminal not opening**:
    - Verify `terminal_cmd` is correct in configuration
    - Check if Codex CLI is in your PATH
 
