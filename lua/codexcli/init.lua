@@ -263,7 +263,35 @@ function M._create_commands()
       return
     end
 
-    local args = vim.split(opts.args, "%s+")
+    local function parse_args(str)
+      local args = {}
+      local i = 1
+      while i <= #str do
+        -- skip whitespace
+        while i <= #str and str:sub(i,i):match("%s") do i = i + 1 end
+        if i > #str then break end
+        local c = str:sub(i,i)
+        local arg = ""
+        if c == '"' or c == "'" then
+          local quote = c
+          i = i + 1
+          while i <= #str and str:sub(i,i) ~= quote do
+            arg = arg .. str:sub(i,i)
+            i = i + 1
+          end
+          i = i + 1 -- skip closing quote
+        else
+          while i <= #str and not str:sub(i,i):match("%s") do
+            arg = arg .. str:sub(i,i)
+            i = i + 1
+          end
+        end
+        if #arg > 0 then table.insert(args, arg) end
+      end
+      return args
+    end
+
+    local args = parse_args(opts.args)
     local file_path = args[1]
     local start_line = args[2] and tonumber(args[2]) or nil
     local end_line = args[3] and tonumber(args[3]) or nil
