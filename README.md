@@ -177,7 +177,7 @@ Based on claudecode.nvim's proven architecture:
 
 ### Common Issues
 
-1. **Commands not available (`:CodexCLI<Tab>` doesn't work)**:
+1. **Commands not available (typing `:CodexCLI` and pressing Tab doesn't show completions)**:
    - **Cause**: Plugin is being lazy-loaded by your plugin manager without command triggers
    - **Solution for lazy.nvim**: Add `lazy = false` or specify `cmd` list in your configuration (see Installation section above)
    - **Verification**: Run `:lua print(vim.g.loaded_codexcli)` - should output `1` if plugin is loaded

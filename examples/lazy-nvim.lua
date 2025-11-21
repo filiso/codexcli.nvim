@@ -63,7 +63,7 @@ local advanced_config = {
     { "<leader>ct", ":CodexCLI<CR>", desc = "Toggle Codex CLI terminal" },
     { "<leader>ca", ":CodexCLIAdd %<CR>", desc = "Add current file to Codex" },
     { "<leader>cb", ":CodexCLISend<CR>", desc = "Send buffer to Codex" },
-    { "<leader>cb", ":'<,'>CodexCLISend<CR>", mode = "v", desc = "Send selection to Codex" },
+    { "<leader>cv", ":'<,'>CodexCLISend<CR>", mode = "v", desc = "Send selection to Codex" },
   },
   config = function()
     require("codexcli").setup({
@@ -131,8 +131,8 @@ local event_config = {
 -- Return the configuration you want to use
 -- Uncomment one of the following lines:
 
--- return simple_config
+return simple_config  -- Recommended for most users
 -- return lazy_config
-return advanced_config
+-- return advanced_config
 -- return debug_config
 -- return event_config
