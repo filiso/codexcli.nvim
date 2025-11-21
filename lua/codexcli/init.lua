@@ -140,7 +140,11 @@ function M._ensure_initialized()
   end
 
   -- Initialize with defaults
-  apply_configuration({})
+  local ok, err = pcall(apply_configuration, {})
+  if not ok then
+    logger.error("init", "Failed to initialize plugin: " .. tostring(err))
+    return false
+  end
 
   -- Create shutdown autocmd
   create_shutdown_autocmd()
@@ -158,20 +162,17 @@ function M.setup(opts)
   -- Apply configuration (whether first time or updating)
   apply_configuration(opts)
 
-  -- If already initialized, just update config and optionally start
-  if M.state.initialized then
-    if M.state.config.auto_start and not M.state.server then
-      M.start(false)
-    end
-    return M
-  end
-
-  -- First time initialization
-  if M.state.config.auto_start then
+  -- Handle auto_start if configured
+  if M.state.config.auto_start and not M.state.server then
     M.start(false) -- Suppress notification on auto-start
   end
 
-  -- Note: Commands are now registered in plugin/codexcli.lua
+  -- If already initialized, we're done
+  if M.state.initialized then
+    return M
+  end
+
+  -- First time initialization: Commands are now registered in plugin/codexcli.lua
   -- This avoids the need to call setup() before using commands
 
   -- Create shutdown autocmd
