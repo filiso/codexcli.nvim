@@ -187,6 +187,17 @@ function M.start(show_startup_notification)
     return false, error_msg
   end
 
+  -- Enable selection tracking if configured
+  if M.state.config.track_selection then
+    local selection = require("codexcli.selection")
+    selection.enable(
+      M.state.server,
+      M.state.config.visual_demotion_delay_ms,
+      M.state.config.selection_debounce_ms,
+      M.state.config.track_cursor_moves
+    )
+  end
+
   if show_startup_notification then
     logger.info("init", "Codex CLI integration started on port " .. tostring(M.state.port))
   end
@@ -208,6 +219,12 @@ function M.stop()
 
   if not lock_success then
     logger.warn("init", "Failed to remove lock file: " .. lock_error)
+  end
+
+  -- Disable selection tracking if it was enabled
+  if M.state.config.track_selection then
+    local selection = require("codexcli.selection")
+    selection.disable()
   end
 
   local success, error = M.state.server.stop()

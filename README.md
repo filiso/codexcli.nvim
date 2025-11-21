@@ -63,6 +63,8 @@ require("codexcli").setup({
   -- UI behavior
   focus_after_send = false, -- Focus terminal after sending @ mention
   track_selection = true, -- Track and send selection changes
+  track_cursor_moves = false, -- Track cursor movements (can impact performance, disabled by default)
+  selection_debounce_ms = 250, -- Debounce delay for cursor tracking (higher = better performance)
   
   -- Terminal configuration
   terminal_cmd = "codex", -- Command to run Codex CLI
@@ -84,6 +86,17 @@ require("codexcli").setup({
     { name = "gpt-4o", value = "gpt-4o" },
     -- Add more models as needed
   },
+})
+```
+
+### Performance Note
+
+By default, cursor movement tracking is **disabled** (`track_cursor_moves = false`) to avoid performance impact during rapid navigation. The plugin will still track visual mode selections and explicit commands. If you want real-time cursor position updates sent to Codex CLI, you can enable it:
+
+```lua
+require("codexcli").setup({
+  track_cursor_moves = true,  -- Enable cursor tracking (may impact performance)
+  selection_debounce_ms = 300, -- Increase debounce for better performance
 })
 ```
 

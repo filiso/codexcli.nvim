@@ -35,6 +35,8 @@ return {
       -- UI behavior
       focus_after_send = true,
       track_selection = true,
+      track_cursor_moves = false,  -- Keep disabled for better performance
+      selection_debounce_ms = 300, -- Higher debounce for smoother experience
       visual_demotion_delay_ms = 150,
       
       -- Terminal configuration
@@ -83,8 +85,10 @@ return {
       connection_wait_delay = 100,
       queue_timeout = 10000,
       
-      -- Enable all tracking for testing
+      -- Enable all tracking for testing (with reasonable performance)
       track_selection = true,
+      track_cursor_moves = false, -- Still off by default even in dev mode
+      selection_debounce_ms = 200, -- Lower for more responsive testing
       focus_after_send = false, -- Don't steal focus during testing
       
       -- Detailed logging

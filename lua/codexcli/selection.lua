@@ -9,13 +9,17 @@ local selection_state = {
   server = nil,
   timer = nil,
   visual_demotion_delay_ms = 100,
+  selection_debounce_ms = 250,
+  track_cursor_moves = false,
   last_selection = nil,
 }
 
 ---Enable selection tracking
 ---@param server table WebSocket server instance
 ---@param visual_demotion_delay_ms number Delay before demoting visual selection
-function M.enable(server, visual_demotion_delay_ms)
+---@param selection_debounce_ms number|nil Debounce delay for cursor tracking (default: 250ms)
+---@param track_cursor_moves boolean|nil Whether to track cursor movements (default: false)
+function M.enable(server, visual_demotion_delay_ms, selection_debounce_ms, track_cursor_moves)
   if selection_state.enabled then
     return
   end
@@ -23,20 +27,29 @@ function M.enable(server, visual_demotion_delay_ms)
   selection_state.enabled = true
   selection_state.server = server
   selection_state.visual_demotion_delay_ms = visual_demotion_delay_ms or 100
+  selection_state.selection_debounce_ms = selection_debounce_ms or 250
+  selection_state.track_cursor_moves = track_cursor_moves or false
 
   -- Set up selection tracking autocmds
   local group = vim.api.nvim_create_augroup("CodexCLISelection", { clear = true })
 
-  -- Track cursor movements (debounced)
-  vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
-    group = group,
-    callback = function()
-      M._debounce_selection_update()
-    end,
-    desc = "Track cursor movements for Codex CLI",
-  })
+  -- Only track cursor movements if explicitly enabled (can impact performance)
+  if selection_state.track_cursor_moves then
+    vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
+      group = group,
+      callback = function()
+        -- Only track if Codex is connected to avoid unnecessary overhead
+        local main_module = require("codexcli")
+        if main_module.is_codex_connected() then
+          M._debounce_selection_update()
+        end
+      end,
+      desc = "Track cursor movements for Codex CLI (when connected)",
+    })
+    logger.debug("selection", "Cursor movement tracking enabled (debounce: " .. selection_state.selection_debounce_ms .. "ms)")
+  end
 
-  -- Track visual mode changes
+  -- Track visual mode changes (always enabled when selection tracking is on)
   vim.api.nvim_create_autocmd("ModeChanged", {
     group = group,
     callback = function()
@@ -84,7 +97,7 @@ function M._debounce_selection_update()
 
   -- Set new timer
   selection_state.timer = vim.loop.new_timer()
-  selection_state.timer:start(50, 0, vim.schedule_wrap(function()
+  selection_state.timer:start(selection_state.selection_debounce_ms, 0, vim.schedule_wrap(function()
     M._send_selection_update()
     if selection_state.timer then
       selection_state.timer:close()

@@ -5,6 +5,8 @@
 ---@field queue_timeout number Timeout in milliseconds for queued messages
 ---@field focus_after_send boolean Whether to focus terminal after sending a mention
 ---@field track_selection boolean Whether to track and send selection changes
+---@field track_cursor_moves boolean Whether to track cursor movements (can impact performance)
+---@field selection_debounce_ms number Debounce delay for cursor movement tracking in milliseconds
 ---@field visual_demotion_delay_ms number Delay in milliseconds before demoting visual selection
 ---@field terminal_cmd string Command to run Codex CLI
 ---@field env table Environment variables to set when running Codex CLI
@@ -18,6 +20,8 @@
 ---@field queue_timeout? number
 ---@field focus_after_send? boolean
 ---@field track_selection? boolean
+---@field track_cursor_moves? boolean
+---@field selection_debounce_ms? number
 ---@field visual_demotion_delay_ms? number
 ---@field terminal_cmd? string
 ---@field env? table
@@ -36,6 +40,8 @@ M.defaults = {
   queue_timeout = 30000, -- 30 seconds for queued messages
   focus_after_send = false,
   track_selection = true,
+  track_cursor_moves = false, -- Disabled by default for performance
+  selection_debounce_ms = 250, -- Higher debounce for better performance
   visual_demotion_delay_ms = 100,
 
   -- Terminal integration
@@ -86,6 +92,14 @@ function M.apply(user_config)
 
   if type(config.visual_demotion_delay_ms) ~= "number" or config.visual_demotion_delay_ms < 0 then
     config.visual_demotion_delay_ms = M.defaults.visual_demotion_delay_ms
+  end
+
+  if type(config.selection_debounce_ms) ~= "number" or config.selection_debounce_ms < 10 then
+    config.selection_debounce_ms = M.defaults.selection_debounce_ms
+  end
+
+  if type(config.track_cursor_moves) ~= "boolean" then
+    config.track_cursor_moves = M.defaults.track_cursor_moves
   end
 
   -- Ensure terminal_cmd is not empty
