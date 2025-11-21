@@ -142,7 +142,7 @@ function M._ensure_initialized()
   -- Initialize with defaults
   local ok, err = pcall(apply_configuration, {})
   if not ok then
-    logger.error("init", "Failed to initialize plugin during apply_configuration: " .. tostring(err))
+    logger.error("init", "Failed to initialize plugin configuration: " .. tostring(err))
     return false
   end
 
