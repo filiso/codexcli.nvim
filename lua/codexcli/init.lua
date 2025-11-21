@@ -111,65 +111,10 @@ local function create_shutdown_autocmd()
   })
 end
 
----Ensure the plugin is initialized with defaults if not already initialized
+---Apply configuration and setup modules
 ---@private
----@return boolean success Whether initialization was successful
-function M._ensure_initialized()
-  if M.state.initialized then
-    return true
-  end
-  
-  -- Initialize with defaults
-  local config = require("codexcli.config")
-  M.state.config = config.apply({})
-  
-  logger.setup(M.state.config)
-  
-  -- Setup terminal module
-  local terminal_setup_ok, terminal_module = pcall(require, "codexcli.terminal")
-  if terminal_setup_ok then
-    if type(terminal_module.setup) == "function" then
-      terminal_module.setup(nil, M.state.config.terminal_cmd, M.state.config.env)
-    end
-  else
-    logger.error("init", "Failed to load codexcli.terminal module for setup.")
-  end
-  
-  -- Create shutdown autocmd
-  create_shutdown_autocmd()
-  
-  M.state.initialized = true
-  return true
-end
-
----Set up the plugin with user configuration
----@param opts table|nil Optional configuration table to override defaults.
----@return table module The plugin module
-function M.setup(opts)
-  -- If already initialized, just update the config
-  if M.state.initialized then
-    opts = opts or {}
-    local config = require("codexcli.config")
-    M.state.config = config.apply(opts)
-    logger.setup(M.state.config)
-    
-    -- Re-setup terminal module with new config
-    local terminal_setup_ok, terminal_module = pcall(require, "codexcli.terminal")
-    if terminal_setup_ok then
-      if type(terminal_module.setup) == "function" then
-        terminal_module.setup(opts.terminal, M.state.config.terminal_cmd, M.state.config.env)
-      end
-    end
-    
-    if M.state.config.auto_start and not M.state.server then
-      M.start(false)
-    end
-    
-    return M
-  end
-  
-  opts = opts or {}
-
+---@param opts table Configuration options
+local function apply_configuration(opts)
   local config = require("codexcli.config")
   M.state.config = config.apply(opts)
 
@@ -184,7 +129,44 @@ function M.setup(opts)
   else
     logger.error("init", "Failed to load codexcli.terminal module for setup.")
   end
+end
 
+---Ensure the plugin is initialized with defaults if not already initialized
+---@private
+---@return boolean success Whether initialization was successful
+function M._ensure_initialized()
+  if M.state.initialized then
+    return true
+  end
+
+  -- Initialize with defaults
+  apply_configuration({})
+
+  -- Create shutdown autocmd
+  create_shutdown_autocmd()
+
+  M.state.initialized = true
+  return true
+end
+
+---Set up the plugin with user configuration
+---@param opts table|nil Optional configuration table to override defaults.
+---@return table module The plugin module
+function M.setup(opts)
+  opts = opts or {}
+
+  -- Apply configuration (whether first time or updating)
+  apply_configuration(opts)
+
+  -- If already initialized, just update config and optionally start
+  if M.state.initialized then
+    if M.state.config.auto_start and not M.state.server then
+      M.start(false)
+    end
+    return M
+  end
+
+  -- First time initialization
   if M.state.config.auto_start then
     M.start(false) -- Suppress notification on auto-start
   end
