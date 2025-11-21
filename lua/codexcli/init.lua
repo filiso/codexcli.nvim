@@ -97,6 +97,20 @@ function M.send_at_mention(file_path, start_line, end_line, context)
   end
 end
 
+---Create the VimLeavePre autocmd for cleanup
+---@private
+local function create_shutdown_autocmd()
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    group = vim.api.nvim_create_augroup("CodexCLIShutdown", { clear = true }),
+    callback = function()
+      if M.state.server then
+        M.stop()
+      end
+    end,
+    desc = "Automatically stop Codex CLI integration when exiting Neovim",
+  })
+end
+
 ---Ensure the plugin is initialized with defaults if not already initialized
 ---@private
 ---@return boolean success Whether initialization was successful
@@ -121,17 +135,8 @@ function M._ensure_initialized()
     logger.error("init", "Failed to load codexcli.terminal module for setup.")
   end
   
-  -- Create shutdown autocmd only once
-  -- The augroup with clear=true ensures we don't create duplicates
-  vim.api.nvim_create_autocmd("VimLeavePre", {
-    group = vim.api.nvim_create_augroup("CodexCLIShutdown", { clear = true }),
-    callback = function()
-      if M.state.server then
-        M.stop()
-      end
-    end,
-    desc = "Automatically stop Codex CLI integration when exiting Neovim",
-  })
+  -- Create shutdown autocmd
+  create_shutdown_autocmd()
   
   M.state.initialized = true
   return true
@@ -141,6 +146,28 @@ end
 ---@param opts table|nil Optional configuration table to override defaults.
 ---@return table module The plugin module
 function M.setup(opts)
+  -- If already initialized, just update the config
+  if M.state.initialized then
+    opts = opts or {}
+    local config = require("codexcli.config")
+    M.state.config = config.apply(opts)
+    logger.setup(M.state.config)
+    
+    -- Re-setup terminal module with new config
+    local terminal_setup_ok, terminal_module = pcall(require, "codexcli.terminal")
+    if terminal_setup_ok then
+      if type(terminal_module.setup) == "function" then
+        terminal_module.setup(opts.terminal, M.state.config.terminal_cmd, M.state.config.env)
+      end
+    end
+    
+    if M.state.config.auto_start and not M.state.server then
+      M.start(false)
+    end
+    
+    return M
+  end
+  
   opts = opts or {}
 
   local config = require("codexcli.config")
@@ -165,19 +192,8 @@ function M.setup(opts)
   -- Note: Commands are now registered in plugin/codexcli.lua
   -- This avoids the need to call setup() before using commands
 
-  -- Create shutdown autocmd only if not already initialized
-  -- The augroup with clear=true ensures we don't create duplicates
-  if not M.state.initialized then
-    vim.api.nvim_create_autocmd("VimLeavePre", {
-      group = vim.api.nvim_create_augroup("CodexCLIShutdown", { clear = true }),
-      callback = function()
-        if M.state.server then
-          M.stop()
-        end
-      end,
-      desc = "Automatically stop Codex CLI integration when exiting Neovim",
-    })
-  end
+  -- Create shutdown autocmd
+  create_shutdown_autocmd()
 
   M.state.initialized = true
   return M
