@@ -9,12 +9,22 @@ This guide explains how to test the codexcli.nvim plugin in Neovim, both for dev
 The easiest way to test the plugin without installing it permanently:
 
 ```bash
-# Clone the repository
+# Clone the repository (if not already cloned)
 git clone https://github.com/filiso/codexcli.nvim.git
 cd codexcli.nvim
 
+# Start Neovim with the plugin loaded (using absolute path)
+nvim --cmd "set rtp+=$(pwd)" --cmd "lua require('codexcli').setup()" test_file.lua
+```
+
+Or if you're already in the plugin directory:
+
+```bash
+# Ensure you're in the codexcli.nvim directory
+cd /path/to/codexcli.nvim
+
 # Start Neovim with the plugin loaded
-nvim --cmd "set rtp+=." --cmd "lua require('codexcli').setup()" test_file.lua
+nvim --cmd "lua vim.opt.rtp:prepend(vim.fn.getcwd())" --cmd "lua require('codexcli').setup()" test_file.lua
 ```
 
 This adds the current directory to Neovim's runtime path and sets up the plugin immediately.
@@ -24,14 +34,14 @@ This adds the current directory to Neovim's runtime path and sets up the plugin 
 Create a minimal test configuration:
 
 ```bash
-# Create a test directory
-mkdir -p /tmp/codexcli-test
-cd /tmp/codexcli-test
+# Navigate to the plugin directory
+cd /path/to/codexcli.nvim
 
-# Create minimal init.lua
-cat > init.lua << 'EOF'
--- Add the plugin to runtime path
-vim.opt.rtp:append("~/path/to/codexcli.nvim")
+# Create a test file
+cat > test_init.lua << 'EOF'
+-- Add the plugin to runtime path (adjust path as needed)
+local plugin_path = vim.fn.expand('<sfile>:p:h')
+vim.opt.rtp:prepend(plugin_path)
 
 -- Setup the plugin
 require("codexcli").setup({
@@ -48,6 +58,36 @@ local opts = { noremap = true, silent = true }
 vim.keymap.set("n", "<leader>cs", ":CodexCLIStart<CR>", opts)
 vim.keymap.set("n", "<leader>ct", ":CodexCLI<CR>", opts)
 vim.keymap.set("n", "<leader>ca", ":CodexCLIAdd %<CR>", opts)
+
+print("codexcli.nvim loaded! Try :CodexCLIStart")
+EOF
+
+# Launch Neovim with this config
+nvim -u test_init.lua
+```
+
+### Method 3: Using a Test Script
+
+For the most reliable testing, use this approach:
+
+```bash
+# Navigate to the plugin directory
+cd /path/to/codexcli.nvim
+
+# Create a test runner script
+cat > run_test.sh << 'EOF'
+#!/bin/bash
+PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+nvim --cmd "lua vim.opt.rtp:prepend('$PLUGIN_DIR')" \
+     --cmd "lua require('codexcli').setup()" \
+     "$@"
+EOF
+
+chmod +x run_test.sh
+
+# Run Neovim with the plugin
+./run_test.sh test_file.lua
+```
 
 print("codexcli.nvim loaded! Try :CodexCLIStart")
 EOF
@@ -264,6 +304,54 @@ Use this checklist to verify all functionality:
 ## Troubleshooting Test Issues
 
 ### Plugin Not Loading
+
+If you get an error like `module 'codexcli' not found`:
+
+```
+Error: E5108: Error executing lua [string ":lua"]:1: module 'codexcli' not found
+```
+
+**Solution 1: Use absolute path**
+```bash
+cd /path/to/codexcli.nvim
+nvim --cmd "lua vim.opt.rtp:prepend(vim.fn.getcwd())" --cmd "lua require('codexcli').setup()" test.lua
+```
+
+**Solution 2: Set runtime path first, then require**
+```bash
+cd /path/to/codexcli.nvim
+nvim --cmd "set rtp+=$PWD" -c "lua require('codexcli').setup()" test.lua
+```
+
+**Solution 3: Create a dedicated test config**
+```bash
+cd /path/to/codexcli.nvim
+
+cat > test_config.vim << 'EOF'
+" Add plugin to runtime path
+execute 'set rtp+=' . getcwd()
+
+" Load the plugin
+lua << LUAEOF
+require('codexcli').setup({
+  auto_start = false,
+  logger = { level = "debug" }
+})
+print("codexcli.nvim loaded successfully!")
+LUAEOF
+EOF
+
+nvim -u test_config.vim test.lua
+```
+
+**Verification:**
+To verify the plugin is loaded correctly:
+```vim
+:lua print(vim.inspect(package.loaded.codexcli))
+```
+This should show the loaded module table, not `nil`.
+
+### Plugin Loads But Commands Don't Work
 
 ```vim
 " Check for errors
