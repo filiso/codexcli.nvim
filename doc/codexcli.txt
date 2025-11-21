@@ -1,74 +1,75 @@
-# codexcli.nvim Documentation
+*codexcli.txt*  Codex CLI integration for Neovim
 
-## Overview
+==============================================================================
+OVERVIEW                                        *codexcli-overview*
 
-codexcli.nvim integrates OpenAI's Codex CLI with Neovim using a WebSocket-based protocol similar to the approach used by claudecode.nvim for Claude Code integration.
+codexcli.nvim integrates OpenAI's Codex CLI with Neovim using a WebSocket-based
+protocol similar to the approach used by claudecode.nvim for Claude Code integration.
 
-## Architecture
+==============================================================================
+ARCHITECTURE                                   *codexcli-architecture*
 
 The plugin follows a modular architecture with the following components:
 
-### Core Modules
+Core Modules:
+  - 'init.lua': Main plugin entry point and API
+  - 'config.lua': Configuration management with defaults
+  - 'logger.lua': Logging system with multiple levels
+  - 'lockfile.lua': Lock file management for Codex CLI discovery
+  - 'terminal.lua': Terminal integration and management
+  - 'selection.lua': Selection tracking and @ mention functionality
 
-- **`init.lua`**: Main plugin entry point and API
-- **`config.lua`**: Configuration management with defaults
-- **`logger.lua`**: Logging system with multiple levels
-- **`lockfile.lua`**: Lock file management for Codex CLI discovery
-- **`terminal.lua`**: Terminal integration and management
-- **`selection.lua`**: Selection tracking and @ mention functionality
+Server Components:
+  - 'server/init.lua': WebSocket server implementation
+  - Additional server modules: Frame parsing, handshaking, client management (to be implemented)
 
-### Server Components
+==============================================================================
+CONFIGURATION OPTIONS                        *codexcli-configuration*
 
-- **`server/init.lua`**: WebSocket server implementation
-- **Additional server modules**: Frame parsing, handshaking, client management (to be implemented)
+Basic Configuration:
 
-## Configuration Options
+    require("codexcli").setup({
+      -- Start automatically when Neovim loads
+      auto_start = false,
+      
+      -- Connection settings
+      connection_timeout = 10000,      -- 10 seconds
+      connection_wait_delay = 200,     -- 200ms delay after connection
+      queue_timeout = 30000,           -- 30 seconds for queued messages
+      
+      -- UI behavior
+      focus_after_send = false,        -- Focus terminal after @ mention
+      track_selection = true,          -- Enable selection tracking
+      visual_demotion_delay_ms = 100,  -- Delay before demoting visual selection
+      
+      -- Terminal
+      terminal_cmd = "codex",          -- Command to run
+      env = {
+        ENABLE_IDE_INTEGRATION = "true"
+      },
+    })
 
-### Basic Configuration
+Commands:
+  :CodexCLIStart           Start the WebSocket server and integration
+  :CodexCLIStop            Stop the integration and cleanup
+  :CodexCLIStatus          Show current integration status
+  :CodexCLI [args]         Toggle terminal with optional arguments
+  :CodexCLIOpen [args]     Open terminal
+  :CodexCLIClose           Close terminal
+  :CodexCLIAdd <file> [start] [end]   Add file or range to context
+  :CodexCLISend            Send current buffer to Codex
+  :'<,'>CodexCLISend       Send visual selection to Codex
 
-```lua
-require("codexcli").setup({
-  -- Start automatically when Neovim loads
-  auto_start = false,
-  
-  -- Connection settings
-  connection_timeout = 10000,      -- 10 seconds
-  connection_wait_delay = 200,     -- 200ms delay after connection
-  queue_timeout = 30000,           -- 30 seconds for queued messages
-  
-  -- UI behavior
-  focus_after_send = false,        -- Focus terminal after @ mention
-  track_selection = true,          -- Enable selection tracking
-  visual_demotion_delay_ms = 100,  -- Delay before demoting visual selection
-  
-  -- Terminal
-  terminal_cmd = "codex",          -- Command to run
-  env = {
-    ENABLE_IDE_INTEGRATION = "true"
-  },
-})
-```
-
-### Commands
-
-- `:CodexCLIStart` - Start the WebSocket server and integration
-- `:CodexCLIStop` - Stop the integration and cleanup
-- `:CodexCLIStatus` - Show current integration status
-- `:CodexCLI [args]` - Toggle terminal with optional arguments
-- `:CodexCLIOpen [args]` - Open terminal
-- `:CodexCLIClose` - Close terminal
-- `:CodexCLIAdd <file> [start] [end]` - Add file or range to context
-- `:CodexCLISend` - Send current buffer to Codex
-- `:'<,'>CodexCLISend` - Send visual selection to Codex
-
-## Protocol Details
+==============================================================================
+PROTOCOL DETAILS                             *codexcli-protocol*
 
 The plugin implements a WebSocket server that Codex CLI connects to:
 
-1. **Discovery**: Lock files in `~/.codex/ide/<port>.lock`
-2. **Authentication**: Token-based auth via headers
-3. **Messages**: JSON-RPC 2.0 format
-4. **@ Mentions**: `at_mentioned` method with file/range data
-5. **Selection Updates**: `selection_changed` method with cursor info
+  1. Discovery: Lock files in ~/.codex/ide/<port>.lock
+  2. Authentication: Token-based auth via headers
+  3. Messages: JSON-RPC 2.0 format
+  4. @ Mentions: 'at_mentioned' method with file/range data
+  5. Selection Updates: 'selection_changed' method with cursor info
 
-For more details, see the full documentation in doc/codexcli.md
+==============================================================================
+vim:tw=78:ts=8:ft=help:norl:
