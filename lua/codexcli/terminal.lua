@@ -78,8 +78,8 @@ function M.open(opts, cmd_args)
   -- If terminal already exists and is valid, just show it
   if terminal_state.bufnr and vim.api.nvim_buf_is_valid(terminal_state.bufnr) then
     if not M.is_visible() then
-      -- Create new window for existing buffer
-      vim.cmd("vsplit")
+      -- Create new empty window for existing buffer
+      vim.cmd("vnew")
       local winnr = vim.api.nvim_get_current_win()
       vim.api.nvim_win_set_buf(winnr, terminal_state.bufnr)
       terminal_state.winnr = winnr
