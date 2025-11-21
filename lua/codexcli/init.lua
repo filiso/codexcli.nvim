@@ -97,6 +97,46 @@ function M.send_at_mention(file_path, start_line, end_line, context)
   end
 end
 
+---Ensure the plugin is initialized with defaults if not already initialized
+---@private
+---@return boolean success Whether initialization was successful
+function M._ensure_initialized()
+  if M.state.initialized then
+    return true
+  end
+  
+  -- Initialize with defaults
+  local config = require("codexcli.config")
+  M.state.config = config.apply({})
+  
+  logger.setup(M.state.config)
+  
+  -- Setup terminal module
+  local terminal_setup_ok, terminal_module = pcall(require, "codexcli.terminal")
+  if terminal_setup_ok then
+    if type(terminal_module.setup) == "function" then
+      terminal_module.setup(nil, M.state.config.terminal_cmd, M.state.config.env)
+    end
+  else
+    logger.error("init", "Failed to load codexcli.terminal module for setup.")
+  end
+  
+  -- Create shutdown autocmd only once
+  -- The augroup with clear=true ensures we don't create duplicates
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    group = vim.api.nvim_create_augroup("CodexCLIShutdown", { clear = true }),
+    callback = function()
+      if M.state.server then
+        M.stop()
+      end
+    end,
+    desc = "Automatically stop Codex CLI integration when exiting Neovim",
+  })
+  
+  M.state.initialized = true
+  return true
+end
+
 ---Set up the plugin with user configuration
 ---@param opts table|nil Optional configuration table to override defaults.
 ---@return table module The plugin module
@@ -122,17 +162,22 @@ function M.setup(opts)
     M.start(false) -- Suppress notification on auto-start
   end
 
-  M._create_commands()
+  -- Note: Commands are now registered in plugin/codexcli.lua
+  -- This avoids the need to call setup() before using commands
 
-  vim.api.nvim_create_autocmd("VimLeavePre", {
-    group = vim.api.nvim_create_augroup("CodexCLIShutdown", { clear = true }),
-    callback = function()
-      if M.state.server then
-        M.stop()
-      end
-    end,
-    desc = "Automatically stop Codex CLI integration when exiting Neovim",
-  })
+  -- Create shutdown autocmd only if not already initialized
+  -- The augroup with clear=true ensures we don't create duplicates
+  if not M.state.initialized then
+    vim.api.nvim_create_autocmd("VimLeavePre", {
+      group = vim.api.nvim_create_augroup("CodexCLIShutdown", { clear = true }),
+      callback = function()
+        if M.state.server then
+          M.stop()
+        end
+      end,
+      desc = "Automatically stop Codex CLI integration when exiting Neovim",
+    })
+  end
 
   M.state.initialized = true
   return M
@@ -247,18 +292,21 @@ end
 ---@private
 function M._create_commands()
   vim.api.nvim_create_user_command("CodexCLIStart", function()
+    M._ensure_initialized()
     M.start()
   end, {
     desc = "Start Codex CLI integration",
   })
 
   vim.api.nvim_create_user_command("CodexCLIStop", function()
+    M._ensure_initialized()
     M.stop()
   end, {
     desc = "Stop Codex CLI integration",
   })
 
   vim.api.nvim_create_user_command("CodexCLIStatus", function()
+    M._ensure_initialized()
     if M.state.server and M.state.port then
       logger.info("command", "Codex CLI integration is running on port " .. tostring(M.state.port))
     else
@@ -270,6 +318,7 @@ function M._create_commands()
 
   -- Add file to Codex context
   vim.api.nvim_create_user_command("CodexCLIAdd", function(opts)
+    M._ensure_initialized()
     if not M.state.server then
       logger.error("command", "CodexCLIAdd: Codex CLI integration is not running.")
       return
@@ -337,6 +386,7 @@ function M._create_commands()
 
   -- Send current buffer/selection
   vim.api.nvim_create_user_command("CodexCLISend", function(opts)
+    M._ensure_initialized()
     if not M.state.server then
       logger.error("command", "CodexCLISend: Codex CLI integration is not running.")
       return
@@ -372,6 +422,7 @@ function M._create_commands()
   local terminal_ok, terminal = pcall(require, "codexcli.terminal")
   if terminal_ok then
     vim.api.nvim_create_user_command("CodexCLI", function(opts)
+      M._ensure_initialized()
       local current_mode = vim.fn.mode()
       if current_mode == "v" or current_mode == "V" or current_mode == "\22" then
         vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "n", false)
@@ -384,6 +435,7 @@ function M._create_commands()
     })
 
     vim.api.nvim_create_user_command("CodexCLIOpen", function(opts)
+      M._ensure_initialized()
       local cmd_args = opts.args and opts.args ~= "" and opts.args or nil
       terminal.open({}, cmd_args)
     end, {
@@ -392,6 +444,7 @@ function M._create_commands()
     })
 
     vim.api.nvim_create_user_command("CodexCLIClose", function()
+      M._ensure_initialized()
       terminal.close()
     end, {
       desc = "Close the Codex CLI terminal window",
