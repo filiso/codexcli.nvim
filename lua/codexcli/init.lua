@@ -54,7 +54,7 @@ function M.is_codex_connected()
   -- Check for connected clients with completed handshake
   if status.clients and #status.clients > 0 then
     for _, info in ipairs(status.clients) do
-      if (info.state == "connected" or info.handshake_complete == true) and info.handshake_complete == true then
+      if info.handshake_complete == true then
         return true
       end
     end
