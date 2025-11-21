@@ -21,7 +21,7 @@ Neovim integration for OpenAI's Codex CLI, inspired by claudecode.nvim's archite
 
 ### Using [lazy.nvim](https://github.com/folke/lazy.nvim)
 
-**Option 1: Load immediately (recommended)**
+**Option 1: Load immediately (simplest)**
 ```lua
 {
   "filiso/codexcli.nvim",
@@ -37,7 +37,7 @@ Neovim integration for OpenAI's Codex CLI, inspired by claudecode.nvim's archite
 }
 ```
 
-**Option 2: Lazy load with command triggers**
+**Option 2: Lazy load with command triggers (recommended for better startup performance)**
 ```lua
 {
   "filiso/codexcli.nvim",
@@ -61,6 +61,8 @@ Neovim integration for OpenAI's Codex CLI, inspired by claudecode.nvim's archite
   end,
 }
 ```
+
+> **Note**: If you don't specify `lazy = false` or `cmd`, lazy.nvim will lazy-load the plugin by default, and commands won't be available until the plugin is loaded. Use one of the options above to ensure commands are registered.
 
 ### Using [packer.nvim](https://github.com/wbthomason/packer.nvim)
 
@@ -176,10 +178,10 @@ Based on claudecode.nvim's proven architecture:
 ### Common Issues
 
 1. **Commands not available (`:CodexCLI<Tab>` doesn't work)**:
-   - **Cause**: Plugin is being lazy-loaded by your plugin manager
-   - **Solution for lazy.nvim**: Add `lazy = false` to your configuration (see Installation section)
-   - **Alternative**: Use the `cmd` option to register all commands as triggers
+   - **Cause**: Plugin is being lazy-loaded by your plugin manager without command triggers
+   - **Solution for lazy.nvim**: Add `lazy = false` or specify `cmd` list in your configuration (see Installation section above)
    - **Verification**: Run `:lua print(vim.g.loaded_codexcli)` - should output `1` if plugin is loaded
+   - **Alternative**: Run any CodexCLI command (e.g., `:CodexCLIStart`) to trigger plugin loading
 
 2. **Codex CLI not connecting**:
    - Ensure Codex CLI is installed: `npm install -g @openai/codex`
