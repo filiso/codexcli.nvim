@@ -159,7 +159,17 @@ end
 function M.setup(opts)
   opts = opts or {}
 
-  -- Apply configuration (whether first time or updating)
+  -- If already initialized, just update the config
+  if M.state.initialized then
+    apply_configuration(opts)
+    -- Handle auto_start if configured and not already started
+    if M.state.config and M.state.config.auto_start and not M.state.server then
+      M.start(false) -- Suppress notification on auto-start
+    end
+    return M
+  end
+
+  -- First time initialization
   apply_configuration(opts)
 
   -- Handle auto_start if configured
@@ -167,12 +177,7 @@ function M.setup(opts)
     M.start(false) -- Suppress notification on auto-start
   end
 
-  -- If already initialized, we're done
-  if M.state.initialized then
-    return M
-  end
-
-  -- First time initialization: Commands are now registered in plugin/codexcli.lua
+  -- Commands are now registered in plugin/codexcli.lua
   -- This avoids the need to call setup() before using commands
 
   -- Create shutdown autocmd (only on first initialization)
