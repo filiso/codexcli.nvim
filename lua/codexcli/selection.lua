@@ -86,6 +86,10 @@ function M._debounce_selection_update()
   selection_state.timer = vim.loop.new_timer()
   selection_state.timer:start(50, 0, vim.schedule_wrap(function()
     M._send_selection_update()
+    if selection_state.timer then
+      selection_state.timer:close()
+      selection_state.timer = nil
+    end
   end))
 end
 
