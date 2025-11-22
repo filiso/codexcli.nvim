@@ -95,7 +95,7 @@ function M.open(opts, cmd_args)
   end
   
   -- Create new terminal
-  vim.cmd("vsplit")
+  vim.cmd("vnew")
   local winnr = vim.api.nvim_get_current_win()
   
   local full_cmd = build_command(cmd_args)
